@@ -203,8 +203,38 @@ router.get("/mine", verifyToken, async (req, res) => {
     res.status(200).json(reservations);
 });
 
+router.get("/:id", verifyToken, async (req, res) => {
 
+    const reservationId = req.params.id;
+    
+    if (!mongoose.isValidObjectId(reservationId)) {
+        res.status(400).json({
+          message: "Invalid reservation ID",
+        });
+        return;
+      }
 
+    const reservation = await Reservation.findById(reservationId);
+
+    if (!reservation) {
+    res.status(404).json({ message: "Reservation not found" });
+    return;
+  }
+
+    const isOwner = reservation.user.toString() === req.payload._id;
+    const isStaffMember = req.payload.role === "staff";
+
+    if (!isOwner && !isStaffMember) {
+    res.status(403).json({ message: "Access denied" });
+    return;
+}
+
+    await reservation.populate("user", "name email");
+    await reservation.populate("table", "number capacity");
+
+    res.status(200).json(reservation);
+
+});
 
 
 module.exports = router;
