@@ -1,0 +1,157 @@
+const { Router } = require("express");
+const router = Router();
+const Reservation = require("../models/Reservation.model");
+const { verifyToken, isStaff } = require("../middlewares/auth.middlewares");
+const mongoose = require("mongoose");
+const Table = require("../models/Table.model");
+
+router.post("/", verifyToken, async (req, res) => {
+  if (!req.body) {
+    res.status(400).json({ message: "body not received" });
+    return;
+  }
+
+  const { date, time, guests } = req.body;
+
+  if (date === undefined || time === undefined || guests === undefined) {
+    res.status(400).json({ message: "Date, time and guests are required" });
+    return;
+  }
+
+  if (
+    typeof date !== "string" ||
+    typeof time !== "string" ||
+    typeof guests !== "number"
+  ) {
+    res.status(400).json({
+      message: "Date and time must be strings, and guests must be a number",
+    });
+    return;
+  }
+
+  if (guests < 1) {
+    res.status(400).json({
+      message: "Guests must be at least 1",
+    });
+    return;
+  }
+
+  if (!Number.isInteger(guests)) {
+    res.status(400).json({
+      message: "Guests must be integers",
+    });
+    return;
+  }
+
+  const allowedTimes = [
+    "12:00",
+    "12:30",
+    "13:00",
+    "13:30",
+    "14:00",
+    "19:00",
+    "19:30",
+    "20:00",
+    "20:30",
+    "21:00",
+    "21:30",
+    "22:00",
+  ];
+
+  if (!allowedTimes.includes(time)) {
+    res.status(400).json({ message: "Invalid booking time" });
+    return;
+  }
+
+  const reservationDate = new Date(date);
+
+  if (isNaN(reservationDate.getTime())) {
+    res.status(400).json({ message: "Invalid reservation date" });
+    return;
+  }
+
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!dateRegex.test(date)) {
+    res.status(400).json({ message: "Invalid date format" });
+    return;
+  }
+
+  if (reservationDate.toISOString().split("T")[0] !== date) {
+    res.status(400).json({ message: "Invalid calendar date" });
+    return;
+  }
+
+  const reservationDateTime = new Date(`${date}T${time}`);
+  const now = new Date();
+
+  if (reservationDateTime <= now) {
+    res.status(400).json({
+      message: "Reservation must be in the future",
+    });
+    return;
+  }
+
+  const suitableTables = await Table.find({
+    active: true,
+    capacity: { $gte: guests },
+  }).sort({ capacity: 1, number: 1 });
+
+  if (suitableTables.length === 0) {
+    res.status(409).json({
+      message: "No suitable tables available",
+    });
+    return;
+  }
+
+  const existingReservations = await Reservation.find({
+    date: reservationDate,
+    status: "confirmed",
+  });
+
+  const [hours, minutes] = time.split(":").map(Number);
+  const startMinutes = hours * 60 + minutes;
+  const endMinutes = startMinutes + 120;
+
+  let assignedTable = null;
+
+  for (const table of suitableTables) {
+    const tableReservations = existingReservations.filter(
+      (reservation) => reservation.table.toString() === table._id.toString(),
+    );
+
+    const hasOverlap = tableReservations.some((reservation) => {
+      const [existingHours, existingMinutes] = reservation.time
+        .split(":")
+        .map(Number);
+      const existingStart = existingHours * 60 + existingMinutes;
+      const existingEnd = existingStart + 120;
+
+      return startMinutes < existingEnd && endMinutes > existingStart;
+    });
+
+    if (!hasOverlap) {
+      assignedTable = table;
+      break;
+    }
+  }
+
+  if (!assignedTable) {
+    res
+      .status(409)
+      .json({ message: "No tables available at the selected time." });
+    return;
+  }
+
+  const newReservation = await Reservation.create({
+    user: req.payload._id,
+    table: assignedTable._id,
+    date: reservationDate,
+    time: time,
+    guests: guests,
+});
+     res.status(201).json(newReservation);
+
+});
+
+module.exports = router;
