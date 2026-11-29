@@ -17,6 +17,16 @@ function verifyToken(req, res, next){
     }
 }
 
+function isStaff(req, res, next) {
+    if (req.payload.role !== "staff") {
+        res.status(403).json({ message: "Access denied" });
+        return;
+    }
+
+    next();
+}
+
 module.exports = {
-    verifyToken
+    verifyToken, 
+    isStaff
 }
