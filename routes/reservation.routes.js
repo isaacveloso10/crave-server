@@ -149,9 +149,62 @@ router.post("/", verifyToken, async (req, res) => {
     date: reservationDate,
     time: time,
     guests: guests,
+  });
+  res.status(201).json(newReservation);
 });
-     res.status(201).json(newReservation);
 
+router.get("/", verifyToken, isStaff, async (req, res) => {
+  const { date } = req.query;
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+  const filter = {};
+
+  if (date !== undefined) {
+    if (typeof date !== "string") {
+      res.status(400).json({
+        message: "Date must be a string",
+      });
+      return;
+    }
+    if (!dateRegex.test(date)) {
+      res.status(400).json({ message: "Invalid date format" });
+      return;
+    }
+    const reservationDate = new Date(date);
+
+    if (isNaN(reservationDate.getTime())) {
+      res.status(400).json({ message: "Invalid reservation date" });
+      return;
+    }
+    if (reservationDate.toISOString().split("T")[0] !== date) {
+      res.status(400).json({ message: "Invalid calendar date" });
+      return;
+    }
+
+    filter.date = reservationDate;
+  }
+
+  const reservations = await Reservation.find(filter)
+    .populate("user", "name email")
+    .populate("table", "number capacity")
+    .sort({ date: 1, time: 1 });
+
+    res.status(200).json(reservations);
 });
+
+router.get("/mine", verifyToken, async (req, res) => {
+
+    const userId = req.payload._id;
+
+    const reservations = await Reservation.find({ user: userId })
+    .populate("table", "number capacity")
+    .sort({ date: 1, time: 1 })
+
+    res.status(200).json(reservations);
+});
+
+
+
+
 
 module.exports = router;
