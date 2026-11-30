@@ -4,6 +4,10 @@ const Reservation = require("../models/Reservation.model");
 const { verifyToken, isStaff } = require("../middlewares/auth.middlewares");
 const mongoose = require("mongoose");
 const Table = require("../models/Table.model");
+const {
+  ALLOWED_TIMES,
+  findAvailableTable,
+} = require("../services/availability.service");
 
 router.post("/", verifyToken, async (req, res) => {
   if (!req.body) {
@@ -43,22 +47,7 @@ router.post("/", verifyToken, async (req, res) => {
     return;
   }
 
-  const allowedTimes = [
-    "12:00",
-    "12:30",
-    "13:00",
-    "13:30",
-    "14:00",
-    "19:00",
-    "19:30",
-    "20:00",
-    "20:30",
-    "21:00",
-    "21:30",
-    "22:00",
-  ];
-
-  if (!allowedTimes.includes(time)) {
+  if (!ALLOWED_TIMES.includes(time)) {
     res.status(400).json({ message: "Invalid booking time" });
     return;
   }
@@ -109,32 +98,11 @@ router.post("/", verifyToken, async (req, res) => {
     status: "confirmed",
   });
 
-  const [hours, minutes] = time.split(":").map(Number);
-  const startMinutes = hours * 60 + minutes;
-  const endMinutes = startMinutes + 120;
-
-  let assignedTable = null;
-
-  for (const table of suitableTables) {
-    const tableReservations = existingReservations.filter(
-      (reservation) => reservation.table.toString() === table._id.toString(),
-    );
-
-    const hasOverlap = tableReservations.some((reservation) => {
-      const [existingHours, existingMinutes] = reservation.time
-        .split(":")
-        .map(Number);
-      const existingStart = existingHours * 60 + existingMinutes;
-      const existingEnd = existingStart + 120;
-
-      return startMinutes < existingEnd && endMinutes > existingStart;
-    });
-
-    if (!hasOverlap) {
-      assignedTable = table;
-      break;
-    }
-  }
+  const assignedTable = findAvailableTable(
+    suitableTables,
+    existingReservations,
+    time,
+  );
 
   if (!assignedTable) {
     res
@@ -300,11 +268,9 @@ router.patch("/:id", verifyToken, async (req, res) => {
       return;
     }
     if (date !== undefined || time !== undefined || guests !== undefined) {
-      res
-        .status(400)
-        .json({
-          message: "Cancellation cannot be combined with other updates",
-        });
+      res.status(400).json({
+        message: "Cancellation cannot be combined with other updates",
+      });
       return;
     }
     reservation.status = "cancelled";
@@ -342,22 +308,8 @@ router.patch("/:id", verifyToken, async (req, res) => {
       });
       return;
     }
-    const allowedTimes = [
-      "12:00",
-      "12:30",
-      "13:00",
-      "13:30",
-      "14:00",
-      "19:00",
-      "19:30",
-      "20:00",
-      "20:30",
-      "21:00",
-      "21:30",
-      "22:00",
-    ];
 
-    if (!allowedTimes.includes(time)) {
+    if (!ALLOWED_TIMES.includes(time)) {
       res.status(400).json({ message: "Invalid booking time" });
       return;
     }
@@ -420,32 +372,11 @@ router.patch("/:id", verifyToken, async (req, res) => {
     _id: { $ne: reservationId },
   });
 
-  const [hours, minutes] = updatedTime.split(":").map(Number);
-  const startMinutes = hours * 60 + minutes;
-  const endMinutes = startMinutes + 120;
-
-  let assignedTable = null;
-
-  for (const table of suitableTables) {
-    const tableReservations = existingReservations.filter(
-      (reservation) => reservation.table.toString() === table._id.toString(),
-    );
-
-    const hasOverlap = tableReservations.some((reservation) => {
-      const [existingHours, existingMinutes] = reservation.time
-        .split(":")
-        .map(Number);
-      const existingStart = existingHours * 60 + existingMinutes;
-      const existingEnd = existingStart + 120;
-
-      return startMinutes < existingEnd && endMinutes > existingStart;
-    });
-
-    if (!hasOverlap) {
-      assignedTable = table;
-      break;
-    }
-  }
+  const assignedTable = findAvailableTable(
+    suitableTables,
+    existingReservations,
+    updatedTime,
+  );
 
   if (!assignedTable) {
     res
@@ -483,14 +414,13 @@ router.delete("/:id", verifyToken, isStaff, async (req, res) => {
   }
   if (reservation.status !== "cancelled") {
     res.status(409).json({
-        message: "Reservation must be cancelled before deletion"
+      message: "Reservation must be cancelled before deletion",
     });
     return;
-}
+  }
 
-await Reservation.findByIdAndDelete(reservationId);
-res.status(204).send();
-
+  await Reservation.findByIdAndDelete(reservationId);
+  res.status(204).send();
 });
 
 module.exports = router;
