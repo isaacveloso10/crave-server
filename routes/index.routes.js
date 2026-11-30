@@ -10,4 +10,7 @@ router.use("/tables", tableRouter)
 const reservationRouter = require("./reservation.routes");
 router.use("/reservations", reservationRouter);
 
+const availabilityRouter = require("./availability.routes.js");
+router.use("/availability", availabilityRouter);
+
 module.exports = router;
