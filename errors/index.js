@@ -4,9 +4,31 @@ function handleErrors(app) {
   });
 
   app.use((error, req, res, next) => {
-    console.log(error);
+    console.error(error);
+
+    if (error.name === "ValidationError") {
+      res.status(400).json({
+        message: "Validation error",
+      });
+      return;
+    }
+
+    if (error.code === 11000) {
+      res.status(409).json({
+        message: "Duplicate entry",
+      });
+      return;
+    }
+
+    if (error.type === "entity.parse.failed") {
+      res.status(400).json({
+        message: "Invalid JSON format",
+      });
+      return;
+    }
+
     res.status(500).json({
-      message: "INTERNAL SERVER ERROR"
+      message: "INTERNAL SERVER ERROR",
     });
   });
 }

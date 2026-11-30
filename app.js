@@ -23,7 +23,7 @@ app.use("/api", indexRouter)
 const handleErrors = require("./errors");
 handleErrors(app)
 
-const PORT = 5005
+const PORT = process.env.PORT || 5005;
 
 app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
