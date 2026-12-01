@@ -5,5 +5,5 @@ mongoose.connect(process.env.MONGODB_URI)
         console.log("Successful connection")
     })
     .catch((error) => {
-        console.log("Failed connection", error)
+        console.error("Failed connection", error)
     });

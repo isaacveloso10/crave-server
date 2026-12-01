@@ -355,7 +355,7 @@ router.patch("/:id", verifyToken, async (req, res) => {
   const suitableTables = await Table.find({
     active: true,
     capacity: { $gte: updatedGuests },
-  }).sort({ capacity: 1 });
+  }).sort({ capacity: 1, number: 1 });
 
   if (suitableTables.length === 0) {
     res.status(409).json({

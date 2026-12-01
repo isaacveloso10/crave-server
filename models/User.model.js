@@ -3,16 +3,16 @@ const { Schema, model } = require("mongoose");
 const userSchema = new Schema({
     name: {
         type: String,
-        required: true ['Name is required.']
+        required: [true, 'Name is required.']
     },
     email: {
         type: String, 
-        required: true,
-        unique: true ['Email is required.']
+        required:[true, 'Email is required.'],
+        unique: true 
     },
     password: {
         type: String, 
-        required: true ['Password is required.']
+        required: [true, 'Password is required.']
     },
     role: {
         type: String, 

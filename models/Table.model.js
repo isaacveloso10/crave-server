@@ -3,6 +3,7 @@ const { Schema, model } = require("mongoose");
 const tableSchema = new Schema({
     number: {
         type: Number,
+        min: 1, 
         unique: true,
         required: true
     },
