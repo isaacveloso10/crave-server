@@ -6,9 +6,51 @@ const {
   ALLOWED_TIMES,
   findAvailableTable,
 } = require("../services/availability.service");
+const mongoose = require("mongoose");
+const { verifyToken } = require("../middlewares/auth.middlewares");
 
-router.get("/", async (req, res) => {
-  const { date, guests } = req.query;
+router.get(
+  "/",
+  (req, res, next) => {
+    if (req.query.reservationId !== undefined) {
+      return verifyToken(req, res, next);
+    }
+
+    next();
+  },
+  async (req, res) => {
+    const { date, guests, reservationId } = req.query;
+
+    if (reservationId !== undefined) {
+      if (
+        typeof reservationId !== "string" ||
+        !mongoose.isValidObjectId(reservationId)
+      ) {
+        res.status(400).json({
+          message: "Invalid reservation ID",
+        });
+        return;
+      }
+
+      const reservation = await Reservation.findById(reservationId);
+
+      if (!reservation) {
+        res.status(404).json({
+          message: "Reservation not found",
+        });
+        return;
+      }
+
+      if (
+        reservation.user.toString() !== req.payload._id &&
+        req.payload.role !== "staff"
+      ) {
+        res.status(403).json({
+          message: "Access denied",
+        });
+        return;
+      }
+    }
 
   if (date === undefined || guests === undefined) {
     res.status(400).json({
@@ -76,10 +118,16 @@ router.get("/", async (req, res) => {
     return;
   }
 
-  const existingReservations = await Reservation.find({
-    date: reservationDate,
-    status: "confirmed",
-  });
+  const reservationQuery = {
+  date: reservationDate,
+  status: "confirmed",
+};
+
+if (reservationId !== undefined) {
+  reservationQuery._id = { $ne: reservationId };
+}
+
+const existingReservations = await Reservation.find(reservationQuery);
 
   const availableTimes = [];
 
