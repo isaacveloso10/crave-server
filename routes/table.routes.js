@@ -11,7 +11,7 @@ router.post("/", verifyToken, isStaff, async (req, res) => {
     return;
   }
 
-  const { number, capacity } = req.body;
+  const { number, capacity, active } = req.body;
 
   if (number === undefined || capacity === undefined) {
     res.status(400).json({ message: "Table number and capacity are required" });
@@ -38,6 +38,15 @@ router.post("/", verifyToken, isStaff, async (req, res) => {
     return;
   }
 
+  if (active !== undefined) {
+  if (typeof active !== "boolean") {
+    res.status(400).json({
+      message: "Active must be a boolean",
+    });
+    return;
+  }
+}
+
   const existingTable = await Table.findOne({ number });
 
   if (existingTable) {
@@ -47,7 +56,7 @@ router.post("/", verifyToken, isStaff, async (req, res) => {
     return;
   }
 
-  const newTable = await Table.create({ number, capacity });
+  const newTable = await Table.create({ number, capacity, active });
 
   res.status(201).json(newTable);
 });
