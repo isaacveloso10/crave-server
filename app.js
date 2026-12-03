@@ -14,7 +14,7 @@ const addConfig = require("./config");
 addConfig(app);
 
 app.get("/", (req, res) => {
-    res.send("Table Now API is running");
+res.send("CRAVE API is running");
 });
 
 const indexRouter = require("./routes/index.routes")
